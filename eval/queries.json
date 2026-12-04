@@ -1,0 +1,65 @@
+[
+    {
+    "query": "retrieval augmented generation survey",
+    "relevant_titles": [
+        "Retrieval-Augmented Generation for Natural Language Processing: A Survey",
+        "RAG and RAU: A Survey on Retrieval-Augmented Language Model in Natural Language Processing"
+    ]
+    },
+    {
+    "query": "attention mechanism in transformers",
+    "relevant_titles": [
+    "An Attention Free Transformer",
+    "Attention is not all you need:"
+    ]
+    },
+    {
+    "query": "long context language models",
+    "relevant_titles": [
+        "Never Lost in the Middle: Mastering Long-Context Question Answering with Position-Agnostic Decompositional Training",
+        "Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation"
+    ]
+    },
+    {
+    "query": "efficient attention for audio",
+    "relevant_titles": [
+    "Self-Attention for Audio Super-Resolution"
+    ]
+    },
+    {
+    "query": "multimodal attention fusion",
+    "relevant_titles": [
+        "Attention Bottlenecks for Multimodal Fusion"
+    ]
+    },
+    {
+    "query": "large language model capabilities",
+    "relevant_titles": [
+        "Fundamental Capabilities and Applications of Large Language Models"
+    ]
+    },
+    {
+    "query": "attention alignment positional encoding",
+    "relevant_titles": [
+        "Attention Alignment and Flexible Positional Embeddings"
+    ]
+    },
+    {
+    "query": "robust representation learning",
+    "relevant_titles": [
+        "Robust Representation learning"
+    ]
+    },
+    {
+    "query": "inclusive retrieval augmented generation",
+    "relevant_titles": [
+        "Towards Inclusive Retrieval-Augmented Generation"
+    ]
+    },
+    {
+    "query": "attention for wireless localization",
+    "relevant_titles": [
+        "Attention Aided CSI Wireless Localization"
+    ]
+    }
+]
