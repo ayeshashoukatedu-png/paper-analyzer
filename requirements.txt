@@ -7,3 +7,4 @@ groq
 python-dotenv
 tqdm
 streamlit
+nltk==3.9.1
