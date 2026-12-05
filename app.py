@@ -8,12 +8,14 @@ from src.utils import truncate
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Academic paper semantic search")
-    ap.add_argument("query")
-    ap.add_argument("-k", type=int, default=TOP_K)
-    ap.add_argument("--summarize", action="store_true")
-    ap.add_argument("--rerank", action="store_true")
+    ap.add_argument("query", help="research question or keywords")
+    ap.add_argument("-k", type=int, default=TOP_K, help="number of results")
+    ap.add_argument("--summarize", action="store_true",
+                    help="add LLM structured summary")
+    ap.add_argument("--rerank", action="store_true",
+                    help="enable cross-encoder re-ranking (slower)")
     ap.add_argument("--sparse", choices=["tfidf", "bm25"], default="tfidf",
-                    help="Sparse retriever: tfidf (default, better on small corpora) or bm25")
+                    help="Sparse retriever: tfidf (default) or bm25")
     args = ap.parse_args()
 
     retriever = HybridRetriever(use_reranker=args.rerank, sparse=args.sparse)
@@ -23,7 +25,8 @@ def main() -> None:
         print("No results.")
         return
 
-    print(f"\n[sparse: {args.sparse} | rerank: {'on' if args.rerank else 'off'}]")
+    mode = "with cross-encoder" if args.rerank else "baseline (bi-encoder)"
+    print(f"\n[sparse: {args.sparse} | retrieval mode: {mode}]")
 
     for rank, hit in enumerate(hits, 1):
         p = hit["paper"]
@@ -43,11 +46,13 @@ def main() -> None:
                 verified = s.get("verified", False)
                 confidence = s.get("confidence_score", 0.0)
                 badge = "✅ Verified" if verified else "⚠️ Unverified (Potential Hallucination)"
+                
                 print(f"\n   ── LLM Summary [{badge} | Confidence: {confidence:.2f}] ──")
                 print(f"   Problem   : {s.get('problem', '-')}")
                 print(f"   Method    : {s.get('method', '-')}")
                 print(f"   Result    : {s.get('key_result', '-')}")
                 print(f"   Limits    : {s.get('limitations', '-')}")
+                print(f"   [Source: {p.filename}]")
             else:
                 print("\n   (LLM summary unavailable)")
 
