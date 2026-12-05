@@ -5,8 +5,9 @@ Run:
     streamlit run ui.py
 """
 import streamlit as st
+from pathlib import Path
 
-from src.config import TOP_K
+from src.config import TOP_K, ARTIFACTS_DIR
 from src.retriever import HybridRetriever
 from src.summarizer import summarize
 
@@ -25,6 +26,12 @@ st.caption(
     "TF-IDF + dense embeddings with optional cross-encoder re-ranking."
 )
 
+# ---------- Auto-build index if missing (Crucial for Cloud Deployment) ----------
+if not (ARTIFACTS_DIR / "papers.pkl").exists():
+    with st.spinner("First-time setup: Building search index from PDFs (this takes ~30 seconds)..."):
+        from src.indexer import build_index
+        build_index()
+
 # ---------- Sidebar controls ----------
 with st.sidebar:
     st.header("Search settings")
@@ -42,7 +49,7 @@ with st.sidebar:
         "Cross-encoder re-ranking",
         value=False,
         help="Slower (~1.5s/query) but more precise on large corpora. "
-            "Disabled by default — benchmarked as no gain on this small set.",
+             "Disabled by default — benchmarked as no gain on this small set.",
     )
     
     use_llm = st.toggle(
@@ -65,6 +72,7 @@ def get_retriever(use_reranker: bool, sparse: str):
     return HybridRetriever(use_reranker=use_reranker, sparse=sparse)
 
 
+# This line now runs AFTER the index has been built (if it was missing)
 retriever = get_retriever(use_rerank, sparse_mode)
 
 # ---------- Search input ----------
