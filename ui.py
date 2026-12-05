@@ -34,7 +34,7 @@ with st.sidebar:
         "Cross-encoder re-ranking",
         value=False,
         help="Slower (~1.5s/query) but more precise on large corpora. "
-             "Disabled by default — benchmarked as no gain on this small set.",
+            "Disabled by default — benchmarked as no gain on this small set.",
     )
     
     use_llm = st.toggle(
@@ -118,13 +118,20 @@ if query:
                     with st.spinner("Generating summary…"):
                         summary = summarize(paper)
                     if summary:
-                        st.markdown("**🤖 LLM Summary**")
+                        verified = summary.get("verified", False)
+                        confidence = summary.get("confidence_score", 0.0)
+                        
+                        if verified:
+                            st.success(f"✅ LLM Summary (Verified | Confidence: {confidence:.2f})")
+                        else:
+                            st.warning(f"⚠️ LLM Summary (Unverified — Potential Hallucination | Confidence: {confidence:.2f})")
+                            
                         st.markdown(f"- **Problem:** {summary.get('problem', '-')}")
                         st.markdown(f"- **Method:** {summary.get('method', '-')}")
                         st.markdown(f"- **Result:** {summary.get('key_result', '-')}")
                         st.markdown(f"- **Limits:** {summary.get('limitations', '-')}")
                     else:
-                        st.warning("Summary unavailable — check your GROQ_API_KEY in .env.")
+                        st.info("Summary unavailable — check your GROQ_API_KEY in .env.")
 
 else:
     st.info(

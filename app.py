@@ -13,7 +13,7 @@ def main() -> None:
     ap.add_argument("--summarize", action="store_true",
                     help="add LLM structured summary")
     ap.add_argument("--rerank", action="store_true",
-                help="enable cross-encoder re-ranking (slower, use for large corpora)")
+                    help="enable cross-encoder re-ranking (slower)")
     args = ap.parse_args()
 
     retriever = HybridRetriever(use_reranker=args.rerank)
@@ -41,7 +41,11 @@ def main() -> None:
         if args.summarize:
             s = summarize(p)
             if s:
-                print("\n   ── LLM Summary ──")
+                verified = s.get("verified", False)
+                confidence = s.get("confidence_score", 0.0)
+                badge = "✅ Verified" if verified else "⚠️ Unverified (Potential Hallucination)"
+                
+                print(f"\n   ── LLM Summary [{badge} | Confidence: {confidence:.2f}] ──")
                 print(f"   Problem   : {s.get('problem', '-')}")
                 print(f"   Method    : {s.get('method', '-')}")
                 print(f"   Result    : {s.get('key_result', '-')}")
