@@ -8,6 +8,7 @@ import streamlit as st
 
 from src.config import TOP_K
 from src.retriever import HybridRetriever
+from src.summarizer import summarize
 
 
 # ---------- Page config ----------
@@ -28,12 +29,21 @@ st.caption(
 with st.sidebar:
     st.header("Search settings")
     top_k = st.slider("Results to show", min_value=1, max_value=10, value=TOP_K)
+    
     use_rerank = st.toggle(
         "Cross-encoder re-ranking",
         value=False,
         help="Slower (~1.5s/query) but more precise on large corpora. "
-            "Disabled by default — benchmarked as no gain on this small set.",
+             "Disabled by default — benchmarked as no gain on this small set.",
     )
+    
+    use_llm = st.toggle(
+        "Generate LLM summaries (slow)",
+        value=False,
+        help="Uses Groq to summarize the paper. Requires GROQ_API_KEY in .env.",
+    )
+    
+    st.divider()
     show_abstract = st.toggle("Show full abstract", value=True)
     show_scores = st.toggle("Show score breakdown", value=True)
 
@@ -80,13 +90,18 @@ if query:
 
                 # Score breakdown
                 if show_scores:
-                    st.caption(
-                        f"tfidf = {hit['tfidf']:.2f}  ·  "
-                        f"dense = {hit['dense']:.2f}  ·  "
-                        f"rerank = "
-                        f"{hit['rerank']:.3f}" if hit.get("rerank") is not None
-                        else "rerank = n/a"
-                    )
+                    if hit.get("rerank") is not None:
+                        st.caption(
+                            f"tfidf = {hit['tfidf']:.2f}  ·  "
+                            f"dense = {hit['dense']:.2f}  ·  "
+                            f"rerank = {hit['rerank']:.3f}"
+                        )
+                    else:
+                        st.caption(
+                            f"tfidf = {hit['tfidf']:.2f}  ·  "
+                            f"dense = {hit['dense']:.2f}  ·  "
+                            f"rerank = n/a"
+                        )
 
                 # Abstract in expander
                 if show_abstract:
@@ -97,6 +112,19 @@ if query:
                 if paper.methodology:
                     with st.expander("Methodology (extracted)"):
                         st.write(paper.methodology[:2000])
+
+                # LLM Summary (only if toggle is on)
+                if use_llm:
+                    with st.spinner("Generating summary…"):
+                        summary = summarize(paper)
+                    if summary:
+                        st.markdown("**🤖 LLM Summary**")
+                        st.markdown(f"- **Problem:** {summary.get('problem', '-')}")
+                        st.markdown(f"- **Method:** {summary.get('method', '-')}")
+                        st.markdown(f"- **Result:** {summary.get('key_result', '-')}")
+                        st.markdown(f"- **Limits:** {summary.get('limitations', '-')}")
+                    else:
+                        st.warning("Summary unavailable — check your GROQ_API_KEY in .env.")
 
 else:
     st.info(

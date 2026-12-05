@@ -23,8 +23,7 @@ TFIDF_WEIGHT = 0.3
 DENSE_WEIGHT = 0.7
 
 # LLM
-GROQ_MODEL = "llama-3.1-8b-instant"
-
+GROQ_MODEL = "openai/gpt-oss-20b"
 # Section heading aliases (lowercase, matched against line start)
 SECTION_HEADINGS = {
     "abstract":    ["abstract", "a b s t r a c t"],
