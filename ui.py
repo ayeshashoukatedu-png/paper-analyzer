@@ -30,6 +30,14 @@ with st.sidebar:
     st.header("Search settings")
     top_k = st.slider("Results to show", min_value=1, max_value=10, value=TOP_K)
     
+    sparse_mode = st.radio(
+        "Sparse retriever",
+        options=["tfidf", "bm25"],
+        index=0,
+        help="TF-IDF: better on small corpora. BM25: production-standard for large corpora.",
+        horizontal=True,
+    )
+    
     use_rerank = st.toggle(
         "Cross-encoder re-ranking",
         value=False,
@@ -53,11 +61,11 @@ with st.sidebar:
 
 # ---------- Load retriever (cached so models load once) ----------
 @st.cache_resource
-def get_retriever(use_reranker: bool):
-    return HybridRetriever(use_reranker=use_reranker)
+def get_retriever(use_reranker: bool, sparse: str):
+    return HybridRetriever(use_reranker=use_reranker, sparse=sparse)
 
 
-retriever = get_retriever(use_rerank)
+retriever = get_retriever(use_rerank, sparse_mode)
 
 # ---------- Search input ----------
 query = st.text_input(
@@ -74,7 +82,7 @@ if query:
         st.warning("No results. Try a broader query.")
     else:
         mode = "cross-encoder" if use_rerank else "bi-encoder"
-        st.markdown(f"**{len(hits)} results** — retrieval mode: `{mode}`")
+        st.markdown(f"**{len(hits)} results** — retrieval mode: `{mode}` / `{sparse_mode}`")
 
         for rank, hit in enumerate(hits, 1):
             paper = hit["paper"]
@@ -92,13 +100,13 @@ if query:
                 if show_scores:
                     if hit.get("rerank") is not None:
                         st.caption(
-                            f"tfidf = {hit['tfidf']:.2f}  ·  "
+                            f"sparse = {hit['sparse']:.2f}  ·  "
                             f"dense = {hit['dense']:.2f}  ·  "
                             f"rerank = {hit['rerank']:.3f}"
                         )
                     else:
                         st.caption(
-                            f"tfidf = {hit['tfidf']:.2f}  ·  "
+                            f"sparse = {hit['sparse']:.2f}  ·  "
                             f"dense = {hit['dense']:.2f}  ·  "
                             f"rerank = n/a"
                         )
