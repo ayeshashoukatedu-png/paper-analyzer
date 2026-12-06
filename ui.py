@@ -11,6 +11,10 @@ from pathlib import Path
 # 1. Load Streamlit Secrets FIRST (before importing summarizer)
 if "GROQ_API_KEY" in st.secrets:
     os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
+    key = st.secrets["GROQ_API_KEY"]
+    st.sidebar.success(f"✅ API Key loaded: {key[:5]}...{key[-4:]}")
+else:
+    st.sidebar.error("❌ GROQ_API_KEY NOT FOUND in Secrets")
 
 # 2. Now import the rest of the modules
 from src.config import TOP_K, ARTIFACTS_DIR
