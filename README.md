@@ -2,7 +2,7 @@
 
 A production-style hybrid search engine for Computer Science research papers. 
 It extracts metadata directly from PDFs and uses a combination of sparse (TF-IDF / BM25) and dense (BGE) embeddings to rank papers semantically, rather than just by keyword matching. 
-
+🚀 **[Try the Live Demo on Streamlit Cloud](https://paper-analyzers.streamlit.app/)**
 It also features an optional **LLM Summarizer** (via Groq) with a **Citation Verification** layer to prevent hallucinations, generating structured digests (Problem, Method, Result, Limits) for each paper.
 
 > **Core Benchmark:** MRR = 0.950, Hit@5 = 1.000 on a hand-labeled 10-query test set.
