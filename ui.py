@@ -11,7 +11,9 @@ if "GROQ_API_KEY" in st.secrets:
 
 from src.config import TOP_K, ARTIFACTS_DIR
 from src.retriever import HybridRetriever
-from src.summarizer import summarize, synthesize_papers, compare_papers
+
+# Fix: Import the whole module to bypass Streamlit caching issues
+import src.summarizer as summ
 
 # ---------- Page config ----------
 st.set_page_config(page_title="Paper Analyzer", page_icon="📚", layout="wide")
@@ -67,7 +69,7 @@ if query:
             if st.button("🧠 Synthesize Top Results (AI Analysis)"):
                 with st.spinner("Analyzing themes, differences, and gaps..."):
                     top_papers = [h["paper"] for h in hits[:3]]
-                    synthesis = synthesize_papers(top_papers, query, api_key=st.secrets.get("GROQ_API_KEY"))
+                    synthesis = summ.synthesize_papers(top_papers, query, api_key=st.secrets.get("GROQ_API_KEY"))
                 if synthesis:
                     st.info("### 🤖 AI Synthesis of Top Papers")
                     st.markdown(synthesis)
@@ -112,7 +114,7 @@ if query:
                 # Single LLM Summary
                 if st.toggle("Generate LLM summary for this paper", key=f"sum_{rank}"):
                     with st.spinner("Generating summary…"):
-                        summary = summarize(paper, api_key=st.secrets.get("GROQ_API_KEY"))
+                        summary = summ.summarize(paper, api_key=st.secrets.get("GROQ_API_KEY"))
                     if summary:
                         verified = summary.get("verified", False)
                         confidence = summary.get("confidence_score", 0.0)
@@ -136,7 +138,7 @@ if query:
             
             if st.button("Run AI Comparison"):
                 with st.spinner("Comparing methods and results..."):
-                    comparison = compare_papers(p_a, p_b, api_key=st.secrets.get("GROQ_API_KEY"))
+                    comparison = summ.compare_papers(p_a, p_b, api_key=st.secrets.get("GROQ_API_KEY"))
                 if comparison:
                     st.markdown(comparison)
                 else:
