@@ -4,9 +4,15 @@ Streamlit UI for the Academic Paper Analyzer.
 Run:
     streamlit run ui.py
 """
+import os
 import streamlit as st
 from pathlib import Path
 
+# 1. Load Streamlit Secrets FIRST (before importing summarizer)
+if "GROQ_API_KEY" in st.secrets:
+    os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
+
+# 2. Now import the rest of the modules
 from src.config import TOP_K, ARTIFACTS_DIR
 from src.retriever import HybridRetriever
 from src.summarizer import summarize
@@ -49,13 +55,13 @@ with st.sidebar:
         "Cross-encoder re-ranking",
         value=False,
         help="Slower (~1.5s/query) but more precise on large corpora. "
-             "Disabled by default — benchmarked as no gain on this small set.",
+            "Disabled by default — benchmarked as no gain on this small set.",
     )
     
     use_llm = st.toggle(
         "Generate LLM summaries (slow)",
         value=False,
-        help="Uses Groq to summarize the paper. Requires GROQ_API_KEY in .env.",
+        help="Uses Groq to summarize the paper. Requires GROQ_API_KEY in Streamlit Secrets or .env.",
     )
     
     st.divider()
@@ -147,7 +153,7 @@ if query:
                         st.markdown(f"- **Result:** {summary.get('key_result', '-')}")
                         st.markdown(f"- **Limits:** {summary.get('limitations', '-')}")
                     else:
-                        st.info("Summary unavailable — check your GROQ_API_KEY in .env.")
+                        st.info("Summary unavailable — check your GROQ_API_KEY in Streamlit Secrets or local .env.")
 
 else:
     st.info(
