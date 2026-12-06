@@ -11,10 +11,6 @@ from pathlib import Path
 # 1. Load Streamlit Secrets FIRST (before importing summarizer)
 if "GROQ_API_KEY" in st.secrets:
     os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
-    key = st.secrets["GROQ_API_KEY"]
-    st.sidebar.success(f"✅ API Key loaded: {key[:5]}...{key[-4:]}")
-else:
-    st.sidebar.error("❌ GROQ_API_KEY NOT FOUND in Secrets")
 
 # 2. Now import the rest of the modules
 from src.config import TOP_K, ARTIFACTS_DIR
@@ -142,7 +138,9 @@ if query:
                 # LLM Summary (only if toggle is on)
                 if use_llm:
                     with st.spinner("Generating summary…"):
-                        summary = summarize(paper)
+                        # Pass the key directly from Streamlit secrets
+                        summary = summarize(paper, api_key=st.secrets.get("GROQ_API_KEY"))
+                    
                     if summary:
                         verified = summary.get("verified", False)
                         confidence = summary.get("confidence_score", 0.0)
