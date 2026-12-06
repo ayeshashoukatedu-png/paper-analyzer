@@ -5,14 +5,15 @@ import os
 import streamlit as st
 from pathlib import Path
 
-# Load Secrets
-if "GROQ_API_KEY" in st.secrets:
-    os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
+# Load Secrets safely
+try:
+    if "GROQ_API_KEY" in st.secrets:
+        os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
+except Exception:
+    pass # If running locally without secrets.toml, fail silently
 
 from src.config import TOP_K, ARTIFACTS_DIR
 from src.retriever import HybridRetriever
-
-# Fix: Import the whole module to bypass Streamlit caching issues
 import src.summarizer as summ
 
 # ---------- Page config ----------
@@ -52,8 +53,11 @@ def toggle_selection(paper):
     if paper in st.session_state.selected_papers:
         st.session_state.selected_papers.remove(paper)
     else:
-        if len(st.session_state.selected_papers) < 2: # Limit to 2 for comparison
+        if len(st.session_state.selected_papers) < 2:
             st.session_state.selected_papers.append(paper)
+
+# Safely get the API key (returns None if not found, avoids Streamlit errors)
+api_key = os.environ.get("GROQ_API_KEY")
 
 # ---------- Search ----------
 query = st.text_input("Search papers", placeholder="e.g. retrieval augmented generation")
@@ -69,11 +73,14 @@ if query:
             if st.button("🧠 Synthesize Top Results (AI Analysis)"):
                 with st.spinner("Analyzing themes, differences, and gaps..."):
                     top_papers = [h["paper"] for h in hits[:3]]
-                    synthesis = summ.synthesize_papers(top_papers, query, api_key=st.secrets.get("GROQ_API_KEY"))
-                if synthesis:
+                    synthesis = summ.synthesize_papers(top_papers, query, api_key=api_key)
+                
+                if synthesis is not None:
                     st.info("### 🤖 AI Synthesis of Top Papers")
-                    st.markdown(synthesis)
+                    st.markdown(str(synthesis))
                     st.divider()
+                else:
+                    st.error("Synthesis failed. Check API key or try again.")
 
         # --- RESULTS LOOP ---
         for rank, hit in enumerate(hits, 1):
@@ -84,8 +91,7 @@ if query:
                 # Checkbox for comparison
                 with col1:
                     is_selected = paper in st.session_state.selected_papers
-                    if st.checkbox("Select", value=is_selected, key=f"chk_{rank}", on_change=toggle_selection, args=(paper,)):
-                        pass # State handled by callback
+                    st.checkbox("Select", value=is_selected, key=f"chk_{rank}", on_change=toggle_selection, args=(paper,))
                 
                 # Title & File
                 with col2:
@@ -114,8 +120,9 @@ if query:
                 # Single LLM Summary
                 if st.toggle("Generate LLM summary for this paper", key=f"sum_{rank}"):
                     with st.spinner("Generating summary…"):
-                        summary = summ.summarize(paper, api_key=st.secrets.get("GROQ_API_KEY"))
-                    if summary:
+                        summary = summ.summarize(paper, api_key=api_key)
+                    
+                    if summary is not None:
                         verified = summary.get("verified", False)
                         confidence = summary.get("confidence_score", 0.0)
                         if verified:
@@ -138,8 +145,9 @@ if query:
             
             if st.button("Run AI Comparison"):
                 with st.spinner("Comparing methods and results..."):
-                    comparison = summ.compare_papers(p_a, p_b, api_key=st.secrets.get("GROQ_API_KEY"))
-                if comparison:
-                    st.markdown(comparison)
+                    comparison = summ.compare_papers(p_a, p_b, api_key=api_key)
+                
+                if comparison is not None:
+                    st.markdown(str(comparison))
                 else:
-                    st.error("Comparison failed.")
+                    st.error("Comparison failed. Check API key.")
