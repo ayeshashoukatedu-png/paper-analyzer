@@ -1,30 +1,30 @@
-import urllib.request
+import requests
 import urllib.parse
 import xml.etree.ElementTree as ET
 import time
 from pathlib import Path
+import os
 
 SAVE_DIR = Path("data/papers")
 SAVE_DIR.mkdir(parents=True, exist_ok=True)
 
-# Broad query to get diverse AI/CS papers
+# Let's target 150 papers to be safe on memory
 QUERY = 'cat:cs.AI OR cat:cs.CL OR cat:cs.LG' 
-MAX_RESULTS = 500 
+MAX_RESULTS = 150 
 
-# URL-encode the query to handle spaces and colons safely
 safe_query = urllib.parse.quote(QUERY)
 url = f'http://export.arxiv.org/api/query?search_query={safe_query}&start=0&max_results={MAX_RESULTS}'
 
 print(f"Fetching metadata for {MAX_RESULTS} papers...")
 
+headers = {'User-Agent': 'Mozilla/5.0 (PaperAnalyzer/1.0)'}
+
 try:
-    # Add a user-agent to be polite to arXiv
-    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (PaperAnalyzer/1.0)'})
-    response = urllib.request.urlopen(req)
-    xml_data = response.read().decode('utf-8')
-    root = ET.fromstring(xml_data)
+    response = requests.get(url, headers=headers, timeout=30)
+    response.raise_for_status()
+    root = ET.fromstring(response.content.decode('utf-8'))
 except Exception as e:
-    print(f"Failed to fetch metadata from arXiv: {e}")
+    print(f"Failed to fetch metadata: {e}")
     exit(1)
 
 ns = {'atom': 'http://www.w3.org/2005/Atom'}
@@ -47,15 +47,22 @@ for entry in root.findall('atom:entry', ns):
         continue
 
     try:
-        print(f"Downloading ({count+1}/{MAX_RESULTS}): {title[:50]}...")
-        # Add user-agent for PDF downloads too
-        pdf_req = urllib.request.Request(pdf_url, headers={'User-Agent': 'Mozilla/5.0'})
-        with urllib.request.urlopen(pdf_req) as response, open(filename, 'wb') as out_file:
-            out_file.write(response.read())
+        print(f"Downloading ({count+1}): {title[:50]}...")
+        # Use requests with a timeout so it doesn't hang forever
+        pdf_response = requests.get(pdf_url, headers=headers, timeout=30)
+        pdf_response.raise_for_status()
         
-        count += 1
-        time.sleep(3) # Respect arXiv rate limits
+        # Verify it's actually a PDF before saving
+        if len(pdf_response.content) > 10000: 
+            with open(filename, 'wb') as f:
+                f.write(pdf_response.content)
+            count += 1
+        else:
+            print("  -> Skipped (file too small/corrupt)")
+            
+        time.sleep(1) # 1 second delay
+        
     except Exception as e:
-        print(f"Failed to download {title[:30]}: {e}")
+        print(f"  -> Failed: {e}")
 
-print(f"✅ Finished! Downloaded {count} new papers to {SAVE_DIR}")
+print(f"✅ Finished! Downloaded {count} new papers.")
