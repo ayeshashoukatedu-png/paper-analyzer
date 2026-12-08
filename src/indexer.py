@@ -69,7 +69,7 @@ def build_index() -> None:
             normalize_embeddings=True,
             convert_to_numpy=True,
             show_progress_bar=True,
-            batch_size=32,
+            batch_size=64,
         )
 
     # --- Persist ---

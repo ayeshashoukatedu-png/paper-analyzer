@@ -21,9 +21,18 @@ st.set_page_config(page_title="Paper Analyzer", page_icon="📚", layout="wide")
 st.title("📚 Academic Paper Analyzer")
 st.caption("Hybrid semantic search with AI Synthesis and Comparison.")
 
-# ---------- Auto-build index ----------
+# ---------- Auto-build index & Download Data ----------
+from src.config import PAPERS_DIR
+import subprocess
+
 if not (ARTIFACTS_DIR / "papers.pkl").exists():
-    with st.spinner("First-time setup: Building search index (this takes a moment)..."):
+    # If there are no PDFs, download them first (Streamlit Cloud)
+    if not list(PAPERS_DIR.glob("*.pdf")):
+        with st.spinner("First-time setup: Downloading 500 research papers... (This takes ~2 minutes)"):
+            # Run the bulk download script
+            subprocess.run(["python", "bulk_download.py"], check=True)
+            
+    with st.spinner("Building search index (Embedding 500 papers, takes ~3 minutes)..."):
         from src.indexer import build_index
         build_index()
 
