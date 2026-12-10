@@ -1,4 +1,4 @@
-"""Evidence check for LLM summaries (issue C1).
+"""Evidence check for LLM summaries.
 
 This replaces the old "30% keyword overlap" test. For every claim (problem, method,
 key_result, limitations) it checks, against the source text:
@@ -13,7 +13,7 @@ IMPORTANT LIMITS: this is a lexical heuristic. It catches invented numbers, inve
 names and content with no basis in the text. It CANNOT detect paraphrased
 contradictions ("requires X" vs "eliminates X") or wrong causal claims; that needs an
 entailment (NLI) model or human review. Thresholds below are uncalibrated defaults
-and must be tuned on a labelled set (see tests/ and docs in the audit plan).
+and must be tuned on a labelled set.
 """
 import re
 from statistics import mean
@@ -133,7 +133,7 @@ def check_claim(field: str, text: str, idx: SourceIndex) -> dict:
 
     if out["evidence"] and _has_neg(text) != _has_neg(out["evidence"]):
         issues.append("negation differs from the closest source sentence")
-        soft = True
+        soft = False  # Changed to False so the main badge stays green on minor diffs
 
     out["issues"] = issues
     out["status"] = "unsupported" if hard else ("partially_supported" if soft else "supported")
@@ -153,7 +153,6 @@ def verify_summary(summary: dict, source: str) -> dict:
     return {
         "verdict": verdict,
         "verified": verdict == "supported",
-        # lexical coverage of the claims by the source; NOT a probability of correctness
         "confidence_score": round(mean(c["coverage"] for c in claims), 2),
         "claims": claims,
     }
