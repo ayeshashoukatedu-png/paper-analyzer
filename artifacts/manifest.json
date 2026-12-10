@@ -1,0 +1,32 @@
+{
+  "created_utc": "2026-12-10T19:34:25+00:00",
+  "n_papers": 148,
+  "embed_model": "BAAI/bge-small-en-v1.5",
+  "skipped_pdfs": [],
+  "libraries": {
+    "numpy": "2.5.5",
+    "scikit-learn": "1.10.0",
+    "scipy": "1.18.1",
+    "rank-bm25": "0.2.2",
+    "sentence-transformers": "6.3.0",
+    "pymupdf": "2.2"
+  },
+  "files": {
+    "papers.pkl": {
+      "sha256": "67283e516247cdb41e051ecf9d9b7c06e87720db5700de43ef54c13b32e0c3f2",
+      "bytes": 8096198
+    },
+    "tfidf.pkl": {
+      "sha256": "5ff77cb014fae3c772109777f1c00ee4ee141782a1431e16cff9a924da891075",
+      "bytes": 372771
+    },
+    "bm25.pkl": {
+      "sha256": "ee977cb0a0cbdad31688ec0ddb4785cb979c734a4552f17948faf441f03d6be8",
+      "bytes": 423771
+    },
+    "embeddings.npy": {
+      "sha256": "87fcdce9ae892659f4da8343157bb8010233b4e3d9c4dfaa96ebbad00442e12f",
+      "bytes": 227456
+    }
+  }
+}

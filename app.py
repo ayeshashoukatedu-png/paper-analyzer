@@ -2,8 +2,14 @@ import argparse
 
 from src.config import TOP_K
 from src.retriever import HybridRetriever
-from src.summarizer import summarize
+from src.summarizer import LLMError, summarize
 from src.utils import truncate
+
+_BADGES = {
+    "supported": "✅ Claims found in source text",
+    "partially_supported": "⚠️ Partially supported (check flagged items)",
+    "unsupported": "❌ Unsupported claims detected",
+}
 
 
 def main() -> None:
@@ -36,25 +42,26 @@ def main() -> None:
         print("\n" + "=" * 72)
         print(f"#{rank}  {p.title}")
         print(f"      score={hit['score']:.3f}  "
-            f"(sparse={hit['sparse']:.2f}, dense={hit['dense']:.2f}, {rerank_str})")
+              f"(sparse={hit['sparse']:.2f}, dense={hit['dense']:.2f}, {rerank_str})")
         print(f"      file : {p.filename}")
         print(f"      abstract: {truncate(p.abstract, 300)}")
 
         if args.summarize:
-            s = summarize(p)
-            if s:
-                verified = s.get("verified", False)
-                confidence = s.get("confidence_score", 0.0)
-                badge = "✅ Verified" if verified else "⚠️ Unverified (Potential Hallucination)"
-                
-                print(f"\n   ── LLM Summary [{badge} | Confidence: {confidence:.2f}] ──")
-                print(f"   Problem   : {s.get('problem', '-')}")
-                print(f"   Method    : {s.get('method', '-')}")
-                print(f"   Result    : {s.get('key_result', '-')}")
-                print(f"   Limits    : {s.get('limitations', '-')}")
-                print(f"   [Source: {p.filename}]")
-            else:
-                print("\n   (LLM summary unavailable)")
+            try:
+                s = summarize(p)
+            except LLMError as e:
+                print(f"\n   (LLM summary unavailable: {e.user_message})")
+                continue
+            badge = _BADGES.get(s.get("verdict"), "?")
+            print(f"\n   ── LLM Summary [{badge} | lexical support: {s['confidence_score']:.2f}] ──")
+            print(f"   Problem   : {s['problem']}")
+            print(f"   Method    : {s['method']}")
+            print(f"   Result    : {s['key_result']}")
+            print(f"   Limits    : {s['limitations']}")
+            for c in s["claims"]:
+                for issue in c["issues"]:
+                    print(f"   ! {c['field']}: {issue}")
+            print(f"   [Source: {p.filename}]")
 
 
 if __name__ == "__main__":

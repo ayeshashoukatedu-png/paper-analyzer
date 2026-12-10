@@ -1,11 +1,10 @@
 pymupdf
-pandas
 numpy
+scipy
 scikit-learn
 sentence-transformers
 groq
 python-dotenv
-tqdm
 streamlit
-nltk==3.9.1
+requests
 rank-bm25

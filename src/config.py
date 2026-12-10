@@ -31,3 +31,17 @@ SECTION_HEADINGS = {
                     "proposed method", "proposed approach", "our method"],
     "conclusion":  ["conclusion", "conclusions", "concluding remarks", "summary"],
 }
+
+# Lines that mark the END of an abstract (used for abstract extraction only).
+# Kept separate from SECTION_HEADINGS so methodology/conclusion behaviour is unchanged.
+ABSTRACT_END_EXACT = ["introduction", "related work"]
+ABSTRACT_END_PREFIX = ["keywords", "key words", "index terms", "ccs concepts"]
+
+# Lines that end a methodology / conclusion section (issue C5).
+SECTION_END_ALWAYS = ["references", "bibliography", "acknowledgments",
+                      "acknowledgements", "appendix", "appendices"]
+METHOD_END_EXTRA = ["related work", "experiments", "experimental results", "results",
+                    "results and discussion", "evaluation", "discussion"]
+
+# Optional BGE query instruction. Empty = unchanged behaviour; compare via eval/evaluate.py.
+QUERY_PREFIX = ""

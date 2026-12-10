@@ -1,137 +1,122 @@
 """
-Evaluate retrieval quality — A/B TF-IDF vs BM25 vs Cross-Encoder.
-Includes standard IR metrics (P@k, Hit@k, MRR) and RAGAS-style 
-context metrics (Context Precision, Context Recall).
+Evaluate retrieval quality with confidence intervals.
+
+Labels live in eval/queries.json as `relevant_files` (exact PDF file names), which
+avoids the fragile title-substring matching used before. The run refuses to start
+if any label does not match an indexed file.
 
 Usage:
-    python -m eval.evaluate
+    python -m eval.evaluate                 # all configurations
+    python -m eval.evaluate --out eval/results/run1.json
+
+Interpretation: with only a handful of queries the 95% bootstrap intervals are very
+wide, and queries that paraphrase a paper's title mostly measure title matching.
+Grow and independently label the benchmark (see eval/LABELING.md) before drawing
+conclusions about which configuration is better.
 """
+import argparse
 import json
+import subprocess
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
-from src.retriever import HybridRetriever
+from eval.metrics import (
+    average_precision, bootstrap_ci, hit_at_k, ndcg_at_k, precision_at_k,
+    recall_at_k, reciprocal_rank,
+)
+from eval.validate_labels import validate_queries
 from src.config import TOP_K
+from src.retriever import HybridRetriever
 
 EVAL_DIR = Path(__file__).resolve().parent
 QUERIES_PATH = EVAL_DIR / "queries.json"
 
-
-def _is_relevant(paper_title: str, relevant_titles: list[str]) -> bool:
-    pt = paper_title.lower().strip()
-    for rt in relevant_titles:
-        r = rt.lower().strip()
-        if r in pt or pt in r:
-            return True
-        if len(r) >= 40 and r[:40] in pt:
-            return True
-    return False
-
-
-def _calculate_context_metrics(retrieved_titles: list[str], relevant_titles: list[str]):
-    """Calculate RAGAS-style Context Precision and Recall."""
-    # 1. Map retrieved titles to boolean relevance
-    rel_flags = [_is_relevant(t, relevant_titles) for t in retrieved_titles]
-    
-    # 2. Context Recall: How many of the known relevant docs were retrieved?
-    # (If the benchmark only lists 1 relevant doc, this is 1.0 if hit, 0.0 if missed)
-    hits = sum(rel_flags)
-    context_recall = hits / len(relevant_titles) if relevant_titles else 0.0
-    # Cap at 1.0 (in case retrieved has duplicates or substring matches)
-    context_recall = min(context_recall, 1.0)
-
-    # 3. Context Precision: Average precision at relevant ranks
-    if hits == 0:
-        context_precision = 0.0
-    else:
-        precision_sum = 0.0
-        num_relevant_so_far = 0
-        for i, is_rel in enumerate(rel_flags):
-            if is_rel:
-                num_relevant_so_far += 1
-                precision_sum += num_relevant_so_far / (i + 1)
-        context_precision = precision_sum / hits
-
-    return context_precision, context_recall
+CONFIGS = [
+    # (name, rerank, sparse, fusion)
+    ("TF-IDF baseline", False, "tfidf", "weighted"),
+    ("BM25 baseline", False, "bm25", "weighted"),
+    ("TF-IDF + reranker", True, "tfidf", "weighted"),
+    ("TF-IDF minmax fusion", False, "tfidf", "minmax"),
+    ("TF-IDF RRF fusion", False, "tfidf", "rrf"),
+    ("BM25 RRF fusion", False, "bm25", "rrf"),
+]
+METRICS = ("precision", "recall", "hit", "mrr", "ndcg", "ap")
 
 
-def _run_mode(mode: str, use_rerank: bool, queries: list[dict], top_k: int, sparse: str) -> dict:
-    print(f"\n{'=' * 80}\nMode: {mode}  (sparse={sparse}, rerank={'on' if use_rerank else 'off'})\n{'=' * 80}")
-    retriever = HybridRetriever(use_reranker=use_rerank, sparse=sparse)
-
-    precisions, hits, reciprocal_ranks, latencies = [], [], [], []
-    ctx_precisions, ctx_recalls = [], []
-
-    print(f"\n{'#':<3} {'Query':<35} {'P@k':<5} {'Hit':<4} {'RR':<5} {'CP@k':<5} {'CR@k':<5} {'ms':<5}")
-    print("-" * 80)
-
-    for i, q in enumerate(queries, 1):
+def _run_config(name, rerank, sparse, fusion, queries, top_k) -> dict:
+    retriever = HybridRetriever(use_reranker=rerank, sparse=sparse, fusion=fusion)
+    per_query = {m: [] for m in METRICS}
+    latencies, details = [], []
+    for q in queries:
+        rel = set(q["relevant_files"])
         t0 = time.perf_counter()
         results = retriever.search(q["query"], top_k=top_k)
-        latency_ms = (time.perf_counter() - t0) * 1000
+        latencies.append((time.perf_counter() - t0) * 1000)
+        flags = [r["paper"].filename in rel for r in results]
+        n_rel = len(rel)
+        vals = {
+            "precision": precision_at_k(flags, top_k),
+            "recall": recall_at_k(flags, n_rel, top_k),
+            "hit": hit_at_k(flags, top_k),
+            "mrr": reciprocal_rank(flags),
+            "ndcg": ndcg_at_k(flags, n_rel, top_k),
+            "ap": average_precision(flags, n_rel, top_k),
+        }
+        for m in METRICS:
+            per_query[m].append(vals[m])
+        details.append({"query": q["query"], "retrieved": [r["paper"].filename for r in results], **vals})
+    summary = {m: dict(zip(("mean", "ci_low", "ci_high"), bootstrap_ci(per_query[m]))) for m in METRICS}
+    summary["latency_ms_mean"] = sum(latencies) / len(latencies)
+    return {"name": name, "rerank": rerank, "sparse": sparse, "fusion": fusion,
+            "summary": summary, "per_query": details}
 
-        titles = [r["paper"].title for r in results]
-        rel_flags = [_is_relevant(t, q["relevant_titles"]) for t in titles]
 
-        # Standard Metrics
-        precision = sum(rel_flags) / len(rel_flags) if rel_flags else 0.0
-        hit = 1 if any(rel_flags) else 0
-        rr = next((1.0 / (j + 1) for j, flag in enumerate(rel_flags) if flag), 0.0)
+def _git_commit() -> str | None:
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=EVAL_DIR,
+                                       text=True, stderr=subprocess.DEVNULL).strip()
+    except Exception:
+        return None
 
-        # RAGAS Context Metrics
-        cp, cr = _calculate_context_metrics(titles, q["relevant_titles"])
 
-        precisions.append(precision)
-        hits.append(hit)
-        reciprocal_ranks.append(rr)
-        latencies.append(latency_ms)
-        ctx_precisions.append(cp)
-        ctx_recalls.append(cr)
+def evaluate(top_k: int = TOP_K, out: str | None = None) -> dict:
+    queries = json.loads(QUERIES_PATH.read_text(encoding="utf-8"))
+    probe = HybridRetriever()
+    problems = validate_queries(queries, [p.filename for p in probe.papers])
+    if problems:
+        raise SystemExit("Invalid evaluation labels:\n  " + "\n  ".join(problems))
 
-        short = q["query"][:33] + ("…" if len(q["query"]) > 33 else "")
-        print(f"{i:<3} {short:<35} {precision:<5.2f} {hit:<4} {rr:<5.2f} {cp:<5.2f} {cr:<5.2f} {latency_ms:<5.0f}")
+    runs = []
+    for cfg in CONFIGS:
+        print(f"running {cfg[0]} ...")
+        runs.append(_run_config(*cfg, queries, top_k))
 
-    avg_p = sum(precisions) / len(precisions)
-    avg_hit = sum(hits) / len(hits)
-    mrr = sum(reciprocal_ranks) / len(reciprocal_ranks)
-    avg_lat = sum(latencies) / len(latencies)
-    avg_cp = sum(ctx_precisions) / len(ctx_precisions)
-    avg_cr = sum(ctx_recalls) / len(ctx_recalls)
+    print(f"\nk={top_k}  queries={len(queries)}  corpus={len(probe.papers)} papers  (95% bootstrap CI)")
+    header = f"{'Config':<24}" + "".join(f"{m:<22}" for m in METRICS) + "ms"
+    print(header + "\n" + "-" * len(header))
+    for r in runs:
+        row = f"{r['name']:<24}"
+        for m in METRICS:
+            s = r["summary"][m]
+            row += f"{s['mean']:.2f} [{s['ci_low']:.2f},{s['ci_high']:.2f}]".ljust(22)
+        print(row + f"{r['summary']['latency_ms_mean']:.0f}")
 
-    print("-" * 80)
-    print(f"Precision@{top_k}={avg_p:.3f}  Hit@{top_k}={avg_hit:.3f}  MRR={mrr:.3f}  "
-        f"CP@{top_k}={avg_cp:.3f}  CR@{top_k}={avg_cr:.3f}  Latency={avg_lat:.0f}ms")
-
-    return {
-        "precision": avg_p, "hit": avg_hit, "mrr": mrr, "latency_ms": avg_lat,
-        "context_precision": avg_cp, "context_recall": avg_cr
+    report = {
+        "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "git_commit": _git_commit(), "top_k": top_k, "n_queries": len(queries),
+        "corpus_size": len(probe.papers), "runs": runs,
     }
-
-
-def evaluate(top_k: int = TOP_K) -> dict:
-    with open(QUERIES_PATH, "r", encoding="utf-8") as f:
-        queries = json.load(f)
-
-    results = {}
-    configs = [
-        ("TF-IDF baseline", False, "tfidf"),
-        ("BM25 baseline", False, "bm25"),
-        ("TF-IDF + reranker", True, "tfidf"),
-    ]
-    
-    for mode_name, rerank, sparse in configs:
-        results[mode_name] = _run_mode(mode_name, rerank, queries, top_k, sparse)
-
-    print(f"\n{'=' * 80}\nSUMMARY\n{'=' * 80}")
-    print(f"{'Mode':<20} {'P@k':<6} {'Hit':<5} {'MRR':<6} {'CP@k':<6} {'CR@k':<6} {'ms':<5}")
-    print("-" * 60)
-    for mode, m in results.items():
-        print(f"{mode:<20} {m['precision']:<6.3f} {m['hit']:<5.3f} "
-            f"{m['mrr']:<6.3f} {m['context_precision']:<6.3f} "
-            f"{m['context_recall']:<6.3f} {m['latency_ms']:<5.0f}")
-
-    return results
+    if out:
+        Path(out).parent.mkdir(parents=True, exist_ok=True)
+        Path(out).write_text(json.dumps(report, indent=2))
+        print(f"\nsaved {out}")
+    return report
 
 
 if __name__ == "__main__":
-    evaluate()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--top-k", type=int, default=TOP_K)
+    ap.add_argument("--out", default=None, help="write full JSON report here")
+    args = ap.parse_args()
+    evaluate(args.top_k, args.out)

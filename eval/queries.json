@@ -1,65 +1,51 @@
 [
-    {
+  {
     "query": "retrieval augmented generation survey",
-    "relevant_titles": [
-        "Retrieval-Augmented Generation for Natural Language Processing: A Survey",
-        "RAG and RAU: A Survey on Retrieval-Augmented Language Model in Natural Language Processing"
+    "relevant_files": [
+      "Retrieval-Augmented Generation for Natural Language Processing.pdf",
+      "A Survey on Retrieval-Augmented Language Model in Natural Language Processing.pdf"
     ]
-    },
-    {
+  },
+  {
     "query": "attention mechanism in transformers",
-    "relevant_titles": [
-    "An Attention Free Transformer",
-    "Attention is not all you need:"
+    "relevant_files": [
+      "2105.14103_An%20Attention%20Free%20Transformer.pdf",
+      "Attention is not all you need.pdf"
     ]
-    },
-    {
+  },
+  {
     "query": "long context language models",
-    "relevant_titles": [
-        "Never Lost in the Middle: Mastering Long-Context Question Answering with Position-Agnostic Decompositional Training",
-        "Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation"
+    "relevant_files": [
+      "2311.09198_Never%20Lost%20in%20the%20Middle%20Improving%20Large.pdf",
+      "2108.12409_Train%20Short%20Test%20Long%20Attention%20with%20Lin.pdf"
     ]
-    },
-    {
+  },
+  {
     "query": "efficient attention for audio",
-    "relevant_titles": [
-    "Self-Attention for Audio Super-Resolution"
-    ]
-    },
-    {
+    "relevant_files": ["2108.11637_SelfAttention%20for%20Audio%20SuperResolution.pdf"]
+  },
+  {
     "query": "multimodal attention fusion",
-    "relevant_titles": [
-        "Attention Bottlenecks for Multimodal Fusion"
-    ]
-    },
-    {
+    "relevant_files": ["2107.00135_Attention%20Bottlenecks%20for%20Multimodal%20Fus.pdf"]
+  },
+  {
     "query": "large language model capabilities",
-    "relevant_titles": [
-        "Fundamental Capabilities and Applications of Large Language Models"
-    ]
-    },
-    {
+    "relevant_files": ["Fundamental Capabilities and Applications of Large Language Models.pdf"]
+  },
+  {
     "query": "attention alignment positional encoding",
-    "relevant_titles": [
-        "Attention Alignment and Flexible Positional Embeddings"
-    ]
-    },
-    {
+    "relevant_files": ["2311.00684_Attention%20Alignment%20and%20Flexible%20Positio.pdf"]
+  },
+  {
     "query": "robust representation learning",
-    "relevant_titles": [
-        "Robust Representation learning"
-    ]
-    },
-    {
+    "relevant_files": ["Robust Representation learning.pdf"]
+  },
+  {
     "query": "inclusive retrieval augmented generation",
-    "relevant_titles": [
-        "Towards Inclusive Retrieval-Augmented Generation"
-    ]
-    },
-    {
+    "relevant_files": ["Towards Inclusive Retrieval-Augmented Generation.pdf"]
+  },
+  {
     "query": "attention for wireless localization",
-    "relevant_titles": [
-        "Attention Aided CSI Wireless Localization"
-    ]
-    }
+    "relevant_files": ["2203.10506_Attention%20Aided%20CSI%20Wireless%20Localizatio.pdf"]
+  }
 ]
