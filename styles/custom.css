@@ -1,0 +1,158 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap');
+
+/* Main background */
+.stApp {
+    background-color: #05070a;
+    font-family: 'Space Grotesk', sans-serif;
+    background-image: 
+        radial-gradient(circle at 15% 50%, rgba(46, 160, 67, 0.05), transparent 25%),
+        radial-gradient(circle at 85% 30%, rgba(88, 166, 255, 0.05), transparent 25%);
+}
+
+/* Search input */
+.stTextInput > div > div > input {
+    background-color: #0d1117;
+    color: #c9d1d9;
+    border-radius: 8px;
+    border: 1px solid #30363D;
+    padding: 12px 16px;
+    font-family: 'Space Grotesk', sans-serif;
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+.stTextInput > div > div > input:focus {
+    border-color: #2EA043;
+    box-shadow: 0 0 15px rgba(46, 160, 67, 0.4);
+}
+
+/* Buttons */
+.stButton > button {
+    background-color: transparent;
+    color: #2EA043;
+    border-radius: 8px;
+    border: 1px solid #2EA043;
+    padding: 8px 16px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+.stButton > button:hover {
+    background-color: rgba(46, 160, 67, 0.1);
+    box-shadow: 0 0 15px rgba(46, 160, 67, 0.3);
+    color: #3FB950;
+}
+
+/* Glassmorphism Paper Card */
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background: rgba(13, 17, 23, 0.7);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(48, 54, 61, 0.8);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    animation: fadeInUp 0.5s ease-out forwards;
+}
+
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(15px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Neon Typography */
+h1 {
+    background: -webkit-linear-gradient(45deg, #2EA043, #58A6FF);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    font-weight: 700;
+    letter-spacing: -1px;
+}
+
+/* Metric Tiles Container */
+.metric-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 15px;
+    margin-bottom: 15px;
+}
+
+.metric-tile {
+    background: #0d1117;
+    border: 1px solid #30363D;
+    border-radius: 8px;
+    padding: 10px 16px;
+    flex: 1;
+    text-align: center;
+}
+.metric-tile .label {
+    font-size: 0.75rem;
+    color: #8B949E;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+}
+.metric-tile .value {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #c9d1d9;
+}
+.metric-tile.fused {
+    border-color: #58A6FF;
+    box-shadow: 0 0 15px rgba(88, 166, 255, 0.2);
+}
+.metric-tile.fused .value {
+    color: #58A6FF;
+}
+
+/* Keyword Pills */
+.keyword-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+.keyword-pill {
+    background: rgba(46, 160, 67, 0.1);
+    color: #3FB950;
+    border: 1px solid rgba(46, 160, 67, 0.3);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    box-shadow: 0 0 10px rgba(46, 160, 67, 0.1);
+}
+
+/* Animated Evidence Badge */
+@keyframes pulseWarning {
+    0% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.4); }
+    70% { box-shadow: 0 0 0 10px rgba(255, 193, 7, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0); }
+}
+@keyframes pulseSuccess {
+    0% { box-shadow: 0 0 0 0 rgba(46, 160, 67, 0.4); }
+    70% { box-shadow: 0 0 0 10px rgba(46, 160, 67, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(46, 160, 67, 0); }
+}
+.evidence-badge {
+    padding: 12px;
+    border-radius: 8px;
+    font-weight: 700;
+    margin-bottom: 15px;
+    text-align: center;
+}
+.badge-supported {
+    background: rgba(46, 160, 67, 0.15);
+    color: #3FB950;
+    border: 1px solid #2EA043;
+    animation: pulseSuccess 2s infinite;
+}
+.badge-warning {
+    background: rgba(255, 193, 7, 0.15);
+    color: #FFC107;
+    border: 1px solid #FFC107;
+    animation: pulseWarning 2s infinite;
+}
+.badge-danger {
+    background: rgba(220, 53, 69, 0.15);
+    color: #DC3545;
+    border: 1px solid #DC3545;
+    border: 1px solid #DC3545;
+}
