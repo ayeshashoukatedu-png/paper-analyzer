@@ -2,12 +2,15 @@
 Streamlit UI for the Academic Paper Analyzer.
 """
 import os
+import re
 import subprocess
 import sys
+from collections import Counter
+from pathlib import Path
 
 import streamlit as st
 
-# Load secrets safely (running locally without secrets.toml is fine)
+# Load secrets safely
 try:
     if "GROQ_API_KEY" in st.secrets:
         os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
@@ -22,10 +25,26 @@ from src.summarizer import LLMError
 
 # ---------- Page config ----------
 st.set_page_config(page_title="Paper Analyzer", page_icon="📚", layout="wide")
-st.title("📚 Academic Paper Analyzer")
-st.caption("Hybrid semantic search with AI synthesis and comparison. "
-           "AI text is generated from extracted abstracts and can be wrong - check the source paper.")
 
+# ---------- Load Custom CSS ----------
+def load_css(file_path):
+    with open(file_path, "r") as f:
+        st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
+
+css_path = Path(__file__).parent / "styles" / "custom.css"
+if css_path.exists():
+    load_css(css_path)
+else:
+    st.warning("CSS file not found. UI will use default Streamlit styling.")
+
+# ---------- Hero Section ----------
+st.title("📚 Academic Paper Analyzer")
+st.markdown("""
+    <div style='font-size: 1.1em; color: #8B949E; margin-bottom: 20px;'>
+    Hybrid semantic search with AI synthesis, comparison, and hallucination detection. 
+    <b>AI text is generated from extracted abstracts and can be wrong - check the source paper.</b>
+    </div>
+""", unsafe_allow_html=True)
 
 # ---------- Index availability ----------
 def _build_index_with_ui() -> None:
@@ -40,14 +59,12 @@ def _build_index_with_ui() -> None:
         st.error(f"Index build failed: {e}")
         st.stop()
 
-
 @st.cache_data(show_spinner=False)
 def _index_problems(stamp: tuple) -> list[str]:
     return verify_files(ARTIFACTS_DIR)
 
-
 if [f for f in ARTIFACT_FILES if not (ARTIFACTS_DIR / f).exists()]:
-    _build_index_with_ui()      # also repairs an index that was only partly written
+    _build_index_with_ui()
 else:
     _problems = _index_problems(index_stamp(ARTIFACTS_DIR))
     if _problems:
@@ -59,7 +76,7 @@ else:
 
 # ---------- Sidebar ----------
 with st.sidebar:
-    st.header("Search settings")
+    st.header("⚙️ Search settings")
     top_k = st.slider("Results to show", min_value=1, max_value=10, value=TOP_K)
     sparse_mode = st.radio("Sparse retriever", ["tfidf", "bm25"], horizontal=True)
     use_rerank = st.toggle("Cross-encoder re-ranking", value=False)
@@ -68,11 +85,9 @@ with st.sidebar:
     show_abstract = st.toggle("Show full abstract", value=True)
     show_scores = st.toggle("Show score breakdown", value=True)
 
-
 @st.cache_resource(show_spinner="Loading search models...")
 def get_retriever(use_reranker: bool, sparse: str):
     return HybridRetriever(use_reranker=use_reranker, sparse=sparse)
-
 
 try:
     retriever = get_retriever(use_rerank, sparse_mode)
@@ -85,8 +100,7 @@ st.sidebar.caption(f"Searching {len(retriever.papers)} papers · {top_k} results
 
 # ---------- Session state ----------
 st.session_state.setdefault("selected_ids", [])
-st.session_state.setdefault("llm_results", {})       # survives reruns (buttons are one-shot)
-
+st.session_state.setdefault("llm_results", {})
 
 def _on_select(pid: str) -> None:
     key = f"chk_{pid}"
@@ -101,20 +115,16 @@ def _on_select(pid: str) -> None:
     elif pid in sel:
         sel.remove(pid)
 
-
 def _clear_selection() -> None:
     for pid in st.session_state.selected_ids:
         st.session_state[f"chk_{pid}"] = False
     st.session_state.selected_ids = []
 
-
 def _run_llm(key, fn, *args):
-    """Run an LLM call once per key; keep the text or the precise error across reruns."""
     try:
         st.session_state.llm_results[key] = ("ok", fn(*args, api_key=os.environ.get("GROQ_API_KEY")))
     except LLMError as e:
         st.session_state.llm_results[key] = ("error", e.user_message)
-
 
 def _show_llm_result(key) -> None:
     status, value = st.session_state.llm_results[key]
@@ -123,34 +133,51 @@ def _show_llm_result(key) -> None:
     else:
         st.error(value)
 
-
-_VERDICT_UI = {
-    "supported": (st.success, "✅ Claims were found in the source text"),
-    "partially_supported": (st.warning, "⚠️ Partially supported - check the flagged items"),
-    "unsupported": (st.error, "❌ Unsupported claims detected - do not rely on this summary"),
-}
-_ICON = {"supported": "✅", "partially_supported": "⚠️", "unsupported": "❌"}
-
-
 def _render_summary(s: dict) -> None:
-    show, label = _VERDICT_UI.get(s["verdict"], (st.warning, "Unchecked"))
-    show(f"{label} · lexical support {s['confidence_score']:.2f}")
+    verdict = s.get("verdict", "unsupported")
+    score = s.get("confidence_score", 0.0)
+    
+    if verdict == "supported":
+        badge_class = "badge-supported"
+        label = "✅ Summary matches source text"
+    elif verdict == "partially_supported":
+        badge_class = "badge-warning"
+        label = "⚠️ Summary contains inferred or paraphrased claims"
+    else:
+        badge_class = "badge-danger"
+        label = "❌ Summary contains external or hallucinated claims"
+
+    st.markdown(f"""
+        <div class="evidence-badge {badge_class}">
+            {label} · lexical support {score:.2f}
+        </div>
+    """, unsafe_allow_html=True)
+
     st.caption("Heuristic check of keywords, numbers and names against the extracted text. "
-               "It cannot catch every error (for example reversed meanings).")
+            "It cannot catch every error (for example reversed meanings).")
+    
     if s.get("abstract_is_fallback"):
         st.warning("No abstract section was detected; this summary is based on the start of the document.")
-    st.markdown(f"- **Problem:** {s['problem']}")
-    st.markdown(f"- **Method:** {s['method']}")
-    st.markdown(f"- **Result:** {s['key_result']}")
-    st.markdown(f"- **Limits:** {s['limitations']}")
+    
+    # Display the 4 fields with their individual status icons
+    for c in s["claims"]:
+        icon = "🟢" if c["claim_type"] == "explicit" else ("🟡" if c["claim_type"] == "inferred" else "🔴")
+        st.markdown(f"{icon} **{c['field'].title()}:** {s[c['field']]}")
+    
     with st.expander("Evidence check details"):
         for c in s["claims"]:
-            st.markdown(f"{_ICON[c['status']]} **{c['field']}** - {c['status'].replace('_', ' ')}")
+            icon = "🟢" if c["claim_type"] == "explicit" else ("🟡" if c["claim_type"] == "inferred" else "🔴")
+            st.markdown(f"{icon} **{c['field'].title()}** - {c['claim_type'].title()}")
             for issue in c["issues"]:
                 st.caption(f"• {issue}")
             if c["evidence"]:
                 st.caption(f"Closest source sentence: “{c['evidence']}”")
 
+def _get_keywords(text, n=5):
+    words = re.findall(r'\b[a-zA-Z]{4,}\b', text.lower())
+    stopwords = {"this", "that", "with", "from", "their", "which", "these", "those", "such", "have", "been", "were", "they", "will", "would", "could", "should", "about", "using", "based", "paper", "results", "method", "propose"}
+    valid = [w for w in words if w not in stopwords]
+    return [word for word, count in Counter(valid).most_common(n)]
 
 # ---------- Search ----------
 query = st.text_input("Search papers", placeholder="e.g. retrieval augmented generation")
@@ -180,32 +207,53 @@ else:
         for rank, hit in enumerate(hits, 1):
             paper = hit["paper"]
             pid = paper.paper_id
+            
             with st.container(border=True):
-                col1, col2, col3 = st.columns([0.5, 4.5, 1])
-
+                col1, col2 = st.columns([8, 1])
+                
                 with col1:
+                    st.markdown(f"### {rank}. {paper.title}")
+                    st.caption(f"`{paper.filename}`")
+                
+                with col2:
                     ckey = f"chk_{pid}"
-                    if ckey not in st.session_state:   # widget state is dropped when not rendered
+                    if ckey not in st.session_state:
                         st.session_state[ckey] = pid in st.session_state.selected_ids
                     st.checkbox("Select", key=ckey, on_change=_on_select, args=(pid,))
 
-                with col2:
-                    st.markdown(f"### {rank}. {paper.title}")
-                    st.caption(f"`{paper.filename}`")
-
-                with col3:
-                    st.metric("Score", f"{hit['score']:.3f}")
-
                 if show_scores:
-                    r_str = (f"rerank = {hit['rerank']:.3f}" if hit.get("rerank") is not None
-                             else "rerank = n/a")
-                    st.caption(f"sparse = {hit['sparse']:.2f} · dense = {hit['dense']:.2f} · {r_str}")
+                    r_val = f"{hit['rerank']:.3f}" if hit.get("rerank") is not None else "N/A"
+                    st.markdown(f"""
+                        <div class="metric-row">
+                            <div class="metric-tile">
+                                <div class="label">Sparse (BM25)</div>
+                                <div class="value">{hit['sparse']:.2f}</div>
+                            </div>
+                            <div class="metric-tile">
+                                <div class="label">Dense Vector</div>
+                                <div class="value">{hit['dense']:.2f}</div>
+                            </div>
+                            <div class="metric-tile fused">
+                                <div class="label">Fused Score</div>
+                                <div class="value">{hit['score']:.2f}</div>
+                            </div>
+                            <div class="metric-tile">
+                                <div class="label">Cross-Rerank</div>
+                                <div class="value">{r_val}</div>
+                            </div>
+                        </div>
+                    """, unsafe_allow_html=True)
 
                 if show_abstract:
-                    with st.expander("Abstract"):
+                    with st.expander("Abstract & Keywords"):
                         if getattr(paper, "abstract_is_fallback", False):
                             st.caption("⚠️ No abstract section detected - showing the start of the document.")
                         st.write(paper.abstract or "_not extracted_")
+                        
+                        if paper.abstract:
+                            keywords = _get_keywords(paper.abstract)
+                            pills_html = "".join(f'<span class="keyword-pill">{k}</span>' for k in keywords)
+                            st.markdown(f'<div class="keyword-container">{pills_html}</div>', unsafe_allow_html=True)
 
                 if paper.methodology:
                     with st.expander("Methodology (extracted)"):
@@ -229,7 +277,7 @@ else:
                             del st.session_state.llm_results[skey]
                             st.rerun()
 
-# ---------- Comparison (works across searches) ----------
+# ---------- Comparison ----------
 selected = [i for i in st.session_state.selected_ids if i in papers_by_id]
 if selected:
     st.divider()

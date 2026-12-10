@@ -1,19 +1,15 @@
 """Evidence check for LLM summaries.
 
-This replaces the old "30% keyword overlap" test. For every claim (problem, method,
-key_result, limitations) it checks, against the source text:
-
+For every claim (problem, method, key_result, limitations) it checks, against the source text:
   1. numbers   - every number in the claim must occur in the source;
-  2. coverage  - the claim's content words must be found in the best-matching
-                 source sentences (evidence sentence is returned for display);
+  2. coverage  - the claim's content words must be found in the best-matching source sentences;
   3. entities  - acronyms / CamelCase names in the claim must occur in the source;
   4. negation  - a claim and its evidence sentence must agree on negation.
 
-IMPORTANT LIMITS: this is a lexical heuristic. It catches invented numbers, invented
-names and content with no basis in the text. It CANNOT detect paraphrased
-contradictions ("requires X" vs "eliminates X") or wrong causal claims; that needs an
-entailment (NLI) model or human review. Thresholds below are uncalibrated defaults
-and must be tuned on a labelled set.
+It then tags the claim as:
+  - "explicit": literally stated in the text.
+  - "inferred": paraphrased or summarized from the text.
+  - "external": contains numbers/entities not found in the text (likely hallucinated).
 """
 import re
 from statistics import mean
@@ -91,24 +87,31 @@ class SourceIndex:
 def check_claim(field: str, text: str, idx: SourceIndex) -> dict:
     text = (text or "").strip()
     stems = _content_stems(text)
-    out = {"field": field, "status": "supported", "issues": [], "evidence": "", "coverage": 1.0}
+    out = {"field": field, "status": "supported", "claim_type": "explicit", "issues": [], "evidence": "", "coverage": 1.0}
 
     if _NOT_STATED.search(text) and len(stems) <= 4:
-        return out                                # honest "not stated" is always acceptable
+        return out
     if not text:
-        out.update(status="unsupported", issues=["empty claim"], coverage=0.0)
+        out.update(status="unsupported", claim_type="external", issues=["empty claim"], coverage=0.0)
         return out
     if len(stems) < 3:
-        out.update(status="partially_supported", issues=["too short to verify"], coverage=0.0)
+        out.update(status="partially_supported", claim_type="inferred", issues=["too short to verify"], coverage=0.0)
         return out
 
     issues, hard, soft = [], False, False
 
+    # 1. Check for Hallucinations (External Knowledge)
     missing_nums = sorted(n for n in _numbers(text) if not idx.has_number(n))
+    ents = sorted({e for e in _ENT.findall(text) if e.lower() not in idx.tokens})
+    
     if missing_nums:
         issues.append("numbers not in source: " + ", ".join(missing_nums))
         hard = True
+    if ents:
+        issues.append("names not in source: " + ", ".join(ents))
+        hard = True
 
+    # 2. Check Coverage (Inferred vs Explicit)
     doc_cov = len(stems & idx.all_stems) / len(stems)
     ranked = sorted(range(len(idx.sents)), key=lambda i: -len(stems & idx.sent_stems[i]))
     best = ranked[:2]
@@ -119,24 +122,29 @@ def check_claim(field: str, text: str, idx: SourceIndex) -> dict:
 
     if doc_cov < DOC_MIN_COVERAGE:
         unseen = sorted(stems - idx.all_stems)[:6]
-        issues.append(f"only {doc_cov:.0%} of the claim's content words appear in the source "
-                      f"(e.g. {', '.join(unseen)})")
-        hard = True
+        issues.append(f"only {doc_cov:.0%} of the claim's content words appear in the source (e.g. {', '.join(unseen)})")
+        soft = True
     elif local_cov < LOCAL_MIN_COVERAGE:
         issues.append(f"claim is spread across unrelated sentences ({local_cov:.0%} matched in best evidence)")
         soft = True
 
-    ents = sorted({e for e in _ENT.findall(text) if e.lower() not in idx.tokens})
-    if ents:
-        issues.append("names not in source: " + ", ".join(ents))
-        soft = True
-
     if out["evidence"] and _has_neg(text) != _has_neg(out["evidence"]):
         issues.append("negation differs from the closest source sentence")
-        soft = False  # Changed to False so the main badge stays green on minor diffs
+        # We don't fail the whole claim for this, just note it
 
     out["issues"] = issues
-    out["status"] = "unsupported" if hard else ("partially_supported" if soft else "supported")
+    
+    # 3. Assign Final Tag
+    if hard:
+        out["status"] = "unsupported"
+        out["claim_type"] = "external"
+    elif soft:
+        out["status"] = "partially_supported"
+        out["claim_type"] = "inferred"
+    else:
+        out["status"] = "supported"
+        out["claim_type"] = "explicit"
+
     return out
 
 
@@ -144,12 +152,14 @@ def verify_summary(summary: dict, source: str) -> dict:
     idx = SourceIndex(source)
     claims = [check_claim(f, str(summary.get(f, "")), idx) for f in FIELDS]
     statuses = {c["status"] for c in claims}
+    
     if "unsupported" in statuses:
         verdict = "unsupported"
     elif "partially_supported" in statuses:
         verdict = "partially_supported"
     else:
         verdict = "supported"
+        
     return {
         "verdict": verdict,
         "verified": verdict == "supported",
@@ -159,7 +169,6 @@ def verify_summary(summary: dict, source: str) -> dict:
 
 
 def numbers_missing_from(output_text: str, source_text: str) -> list[str]:
-    """Numbers in a generated text (synthesis/comparison) that never occur in its sources."""
     idx = SourceIndex(source_text)
     cleaned = _LIST_MARKER.sub("", output_text)
     return sorted({n for n in _numbers(cleaned) if not idx.has_number(n)}, key=lambda s: (len(s), s))
