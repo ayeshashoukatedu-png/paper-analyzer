@@ -95,7 +95,7 @@ def _cache_read(path: Path):
 def _cache_write(path: Path, value) -> None:
     try:
         tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"value": value}, ensure_ascii=False))
+        tmp.write_text(json.dumps({"value": value}, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, path)
     except OSError as e:                           # read-only filesystem etc.
         log.warning(f"cache write skipped: {e}")
@@ -174,7 +174,7 @@ def summarize(paper: Paper, api_key: str | None = None) -> dict:
 
 
 def _generate_text(prefix: str, system: str, user_msg: str, source: str,
-                   api_key: str | None, temperature: float) -> str:
+            api_key: str | None, temperature: float) -> str:
     cache = _cache_path(prefix, system, user_msg)
     text = _cache_read(cache)
     if text is None:
@@ -188,7 +188,7 @@ def _generate_text(prefix: str, system: str, user_msg: str, source: str,
     missing = numbers_missing_from(text, source)
     if missing:
         text += ("\n\n> ⚠️ These numbers do not appear in the source abstracts and may be "
-                 "invented: " + ", ".join(missing))
+                "invented: " + ", ".join(missing))
     return text
 
 
@@ -203,6 +203,6 @@ def synthesize_papers(papers: list[Paper], query: str, api_key: str | None = Non
 def compare_papers(paper_a: Paper, paper_b: Paper, api_key: str | None = None) -> str:
     """Markdown comparison table of two papers. Raises LLMError on failure."""
     source = (f"Paper A:\nTitle: {paper_a.title}\nAbstract: {paper_a.abstract}\n\n"
-              f"Paper B:\nTitle: {paper_b.title}\nAbstract: {paper_b.abstract}")
+            f"Paper B:\nTitle: {paper_b.title}\nAbstract: {paper_b.abstract}")
     user_msg = f"<paper>\n{source}\n</paper>"
     return _generate_text("comp", COMPARE_PROMPT, user_msg, source, api_key, 0.0)

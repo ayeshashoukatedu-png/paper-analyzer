@@ -17,7 +17,7 @@ MAX_PDF_BYTES = 50_000_000
 
 safe_query = urllib.parse.quote(QUERY)
 url = (f"https://export.arxiv.org/api/query?search_query={safe_query}"
-       f"&start=0&max_results={MAX_RESULTS}")
+    f"&start=0&max_results={MAX_RESULTS}")
 
 print(f"Fetching metadata for {MAX_RESULTS} papers...")
 
@@ -79,7 +79,7 @@ for entry in root.findall('atom:entry', ns):
 
 if records:
     METADATA_PATH.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in records) + "\n",
-                             encoding="utf-8")
+                            encoding="utf-8")
     print(f"Wrote ground-truth metadata for {len(records)} papers to {METADATA_PATH}")
 
 print(f"✅ Finished! Downloaded {count} new papers.")
